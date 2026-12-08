@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Group Task Tracker</title>
+<meta name="claude:search" content="A student group task and sprint tracker for class projects. Team members add tasks, assign them, set priority and due dates, and move them across a To Do, In Progress and Done board for each sprint. Also lists sprints with progress and team members with their workload, like a simple Trello or Jira board.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical, friendly project tool for a student team
+   IDEA: a pinned-up sprint board with index cards in three columns
+   PICTURE: the board itself, large, right under a modest title
+   COLOUR and TYPE: stone ground, black ink, brick accent, white cards; Schibsted Grotesk
+   LAYOUT: top bar with tabs, sprint strip with progress, three equal columns */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#211e1b);--ink:light-dark(#141414,#efebe6);--mute:light-dark(#5d5853,#a59f98);--rule:light-dark(#d4cfc8,#3a3531);--acc:#c8371e;--ok:light-dark(#1f6b3a,#6fc48f);--warn:light-dark(#9a6a00,#e0b24a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}h2{font-size:clamp(24px,3vw,32px)}h3{font-size:18px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 18px;border:1px solid var(--ink);background:var(--panel);border-radius:6px;cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+button.lnk{border:0;background:none;padding:0 8px;color:var(--acc);font-weight:500;min-height:36px}
+input,select{min-height:44px;padding:8px 12px;border:1px solid var(--rule);border-radius:6px;background:var(--panel);width:100%}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{background:var(--ink);color:var(--bg)}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding-block:14px}
+.logo{font-weight:700;font-size:20px;display:flex;align-items:center;gap:10px}
+.logo span{background:var(--acc);color:#fff;border-radius:4px;padding:2px 8px;font-size:15px}
+nav{display:flex;flex-wrap:wrap;gap:4px;margin-inline-start:auto}
+nav a{color:inherit;text-decoration:none;padding:10px 14px;border-radius:6px;opacity:.75}
+nav a[aria-current=page]{opacity:1;background:var(--acc);color:#fff;font-weight:500}
+</style>
+<header><div class="wrap">
+  <div class="logo"><span>Team</span> Group Task Tracker</div>
+  <nav><a href="#board">Board</a><a href="#sprints">Sprints</a><a href="#members">Members</a></nav>
+</div></header>
+
+<style>
+main{padding-block:28px 64px}
+.view{display:none}.view.on{display:block}
+.head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;margin-bottom:18px}
+.head p{margin:6px 0 0;color:var(--mute)}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:clamp(16px,2.5vw,28px);margin-bottom:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:14px;align-items:end}
+label{display:block;font-size:14px;font-weight:500;margin-bottom:4px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.note{font-size:13px;color:var(--mute)}
+.strip{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2fr);gap:20px;align-items:center;border-top:2px solid var(--ink);border-bottom:1px solid var(--rule);padding:16px 0;margin-bottom:20px}
+.strip b{font-size:clamp(32px,5vw,48px);line-height:1}
+.bar{height:12px;background:var(--rule);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok);transition:width .4s}
+@media(max-width:700px){.strip{grid-template-columns:1fr}}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:820px){.board{grid-template-columns:1fr}}
+.col{background:light-dark(#dcd8d1,#1f1c19);border-radius:10px;padding:12px;min-height:220px}
+.col.over{outline:3px dashed var(--acc)}
+.col h3{display:flex;justify-content:space-between;padding:4px 4px 12px}
+.col h3 span{color:var(--mute);font-weight:400}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px;margin-bottom:10px;cursor:grab}
+.card.dragging{opacity:.4}
+.card .t{font-weight:700;margin-bottom:6px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--mute)}
+.pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:500;border:1px solid currentColor}
+.High{color:var(--acc)}.Medium{color:var(--warn)}.Low{color:var(--ok)}
+.late{color:var(--acc);font-weight:500}
+.acts{display:flex;flex-wrap:wrap;justify-content:space-between;margin-top:8px;border-top:1px solid var(--rule);padding-top:6px}
+.emptycol{color:var(--mute);font-size:14px;text-align:center;padding:24px 8px}
+table{width:100%;border-collapse:collapse}
+th{text-align:start;font-size:14px;font-weight:500;color:var(--mute);border-bottom:2px solid var(--ink);padding:10px 8px}
+td{border-bottom:1px solid var(--rule);padding:10px 8px;vertical-align:middle}
+.num{text-align:right;white-space:nowrap}
+.av{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:12px;font-weight:700;margin-inline-end:6px;vertical-align:middle}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;display:none;align-items:center;gap:12px;z-index:9;max-width:92vw}
+#toast.on{display:flex}#toast button{min-height:36px;border:0;background:var(--acc);color:#fff}
+</style>
+<main class="wrap">
+
+<section class="view" id="v-board">
+  <div class="head"><div><h2 id="projName">Sprint board</h2><p id="sprGoal"></p></div>
+    <div style="min-width:240px"><label for="bSprint">Sprint</label><select id="bSprint"></select></div></div>
+  <div class="strip">
+    <div><b id="pct">0%</b> <span class="note" id="pctTxt"></span></div>
+    <div><div class="bar"><i id="pctBar" style="width:0"></i></div><div class="note" style="margin-top:6px" id="dates"></div></div>
+  </div>
+  <div class="board" id="board"></div>
+  <p class="note">Drag a card to another column, or use the arrows. Sample tasks are pre-loaded for the demo.</p>
+
+  <form class="panel" id="taskForm" style="margin-top:24px">
+    <h3 style="margin-bottom:12px" id="taskTitle">Add new task</h3>
+    <div class="grid">
+      <div style="grid-column:1/-1"><label for="tName">Task</label><input id="tName" required placeholder="e.g. Write the introduction slide"></div>
+      <div><label for="tWho">Assigned to</label><select id="tWho"></select></div>
+      <div><label for="tPri">Priority</label><select id="tPri"><option>High</option><option selected>Medium</option><option>Low</option></select></div>
+      <div><label for="tDue">Due date</label><input id="tDue" type="date"></div>
+      <div><label for="tSpr">Sprint</label><select id="tSpr"></select></div>
+      <div class="row"><button class="pri" type="submit" id="taskSave">Add task</button><button type="button" id="taskCancel" hidden>Cancel</button></div>
+    </div>
+  </form>
+</section>
+
+<section class="view" id="v-sprints">
+  <div class="head"><div><h2>Sprints</h2><p>Short work periods with one clear goal each.</p></div></div>
+  <div class="panel"><div class="scroll"><table class="stack"><thead><tr><th>Sprint</th><th>Goal</th><th>Dates</th><th class="num">Tasks done</th><th>Progress</th><th></th></tr></thead><tbody id="sprBody"></tbody></table></div></div>
+  <form class="panel" id="sprForm">
+    <h3 style="margin-bottom:12px">Add new sprint</h3>
+    <div class="grid">
+      <div><label for="sName">Name</label><input id="sName" required placeholder="Sprint 4"></div>
+      <div style="grid-column:span 2"><label for="sGoal">Goal</label><input id="sGoal" required placeholder="What should be finished?"></div>
+      <div><label for="sStart">Start</label><input id="sStart" type="date" required></div>
+      <div><label for="sEnd">End</label><input id="sEnd" type="date" required></div>
+      <div><button class="pri" type="submit">Add sprint</button></div>
+    </div>
+  </form>
+</section>
+
+<section class="view" id="v-members">
+  <div class="head"><div><h2>Team members</h2><p>Who is in the group and how much each person is carrying.</p></div></div>
+  <div class="panel"><div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Role</th><th class="num">To do</th><th class="num">In progress</th><th class="num">Done</th><th></th></tr></thead><tbody id="memBody"></tbody></table></div></div>
+  <form class="panel" id="memForm">
+    <h3 style="margin-bottom:12px">Add member</h3>
+    <div class="grid">
+      <div><label for="mName">Name</label><input id="mName" required></div>
+      <div><label for="mRole">Role</label><input id="mRole" required placeholder="e.g. Designer"></div>
+      <div><button class="pri" type="submit">Add member</button></div>
+    </div>
+  </form>
+  <div class="row"><button id="resetBtn">Reset demo data</button><span class="note">Changes are saved in this browser only.</span></div>
+</section>
+</main>
+<div id="toast" role="status"><span id="toastMsg"></span><button id="undoBtn">Undo</button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ld=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const shift=n=>{const d=new Date();d.setDate(d.getDate()+n);return ld(d)};
+const fmt=s=>{if(!s)return'';const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-GB',{day:'numeric',month:'short'})};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const COLS=[['todo','To do'],['doing','In progress'],['done','Done']];
+const KEY='group-tracker-v1';
+
+function seed(){
+  const m=[['Arya','Project lead'],['Nadia','Designer'],['Rizky','Developer'],['Salsa','Researcher']].map(([name,role])=>({id:uid(),name,role}));
+  const s=[{id:uid(),name:'Sprint 1',goal:'Research the topic and plan the presentation',start:shift(-20),end:shift(-8)},
+           {id:uid(),name:'Sprint 2',goal:'Build the slides and the demo website',start:shift(-7),end:shift(6)},
+           {id:uid(),name:'Sprint 3',goal:'Rehearse and deliver the final presentation',start:shift(7),end:shift(14)}];
+  const T=(name,who,pri,due,spr,status)=>({id:uid(),name,who:m[who].id,pri,due:shift(due),spr:s[spr].id,status});
+  const tasks=[T('Choose presentation topic',0,'High',-18,0,'done'),T('Collect 5 reference articles',3,'Medium',-12,0,'done'),T('Write project outline',0,'Medium',-9,0,'done'),
+    T('Design slide template',1,'High',-2,1,'done'),T('Build task board page',2,'High',2,1,'doing'),T('Write introduction and background',3,'Medium',3,1,'doing'),
+    T('Prepare demo scenario',0,'Medium',4,1,'todo'),T('Add charts to results slide',1,'Low',5,1,'todo'),T('Proofread English script',3,'High',-1,1,'todo'),
+    T('Full rehearsal with timer',0,'High',10,2,'todo'),T('Prepare Q&A answers',2,'Medium',12,2,'todo')];
+  return {members:m,sprints:s,tasks};
+}
+let db;try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!db||!db.tasks)db=seed();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+const mem=id=>db.members.find(x=>x.id===id);
+
+let undoFn=null,tt;
+function toast(msg,undo){$('toastMsg').textContent=msg;undoFn=undo||null;$('undoBtn').hidden=!undo;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),5000)}
+$('undoBtn').onclick=()=>{if(undoFn){undoFn();save();renderAll()}$('toast').classList.remove('on')};
+
+const views=['board','sprints','members'];
+function route(){const v=views.includes(location.hash.slice(1))?location.hash.slice(1):'board';
+  views.forEach(x=>$('v-'+x).classList.toggle('on',x===v));
+  document.querySelectorAll('nav a').forEach(a=>{if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  renderAll()}
+addEventListener('hashchange',route);
+
+function currentSprint(){const t=ld();return(db.sprints.find(s=>s.start<=t&&t<=s.end)||db.sprints[db.sprints.length-1]||{}).id}
+function fillSelects(){
+  const sOpts=db.sprints.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+  ['bSprint','tSpr'].forEach(id=>{const v=$(id).value;$(id).innerHTML=sOpts;$(id).value=db.sprints.some(s=>s.id===v)?v:(currentSprint()||'')});
+  const v=$('tWho').value;$('tWho').innerHTML='<option value="">Unassigned</option>'+db.members.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');$('tWho').value=mem(v)?v:'';
+}
+
+function renderBoard(){
+  const sid=$('bSprint').value,sp=db.sprints.find(s=>s.id===sid);
+  const list=db.tasks.filter(t=>t.spr===sid);const done=list.filter(t=>t.status==='done').length;const p=list.length?Math.round(done/list.length*100):0;
+  $('sprGoal').textContent=sp?'Goal: '+sp.goal:'Add a sprint to start.';
+  $('pct').textContent=p+'%';$('pctTxt').textContent=`${done} of ${list.length} tasks done`;$('pctBar').style.width=p+'%';
+  if(sp){const left=Math.round((new Date(sp.end+'T00:00')-new Date(ld()+'T00:00'))/864e5);
+    $('dates').textContent=`${fmt(sp.start)} – ${fmt(sp.end)} · `+(left<0?'sprint finished':left===0?'ends today':`${left} day${left>1?'s':''} left`)}else $('dates').textContent='';
+  const today=ld();
+  $('board').innerHTML=COLS.map(([k,l],ci)=>{const ts=list.filter(t=>t.status===k).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9'));
+    return `<div class="col" data-col="${k}"><h3>${l} <span>${ts.length}</span></h3>${ts.map(t=>{const m=mem(t.who);const late=t.due&&t.due<today&&k!=='done';
+      return `<article class="card" draggable="true" data-id="${esc(t.id)}"><div class="t">${esc(t.name)}</div>
+      <div class="meta"><span class="pill ${esc(t.pri)}">${esc(t.pri)}</span><span>${m?`<span class="av">${esc(m.name[0])}</span>${esc(m.name)}`:'Unassigned'}</span>${t.due?`<span class="${late?'late':''}">${late?'Overdue · ':'Due '}${fmt(t.due)}</span>`:''}</div>
+      <div class="acts"><span>${ci>0?`<button class="lnk" data-mv="-1" aria-label="Move left">←</button>`:''}${ci<2?`<button class="lnk" data-mv="1" aria-label="Move right">→</button>`:''}</span>
+      <span><button class="lnk" data-ed>Edit</button><button class="lnk" data-del>Delete</button></span></div></article>`}).join('')||'<div class="emptycol">No tasks here</div>'}</div>`}).join('');
+}
+$('bSprint').onchange=()=>{$('tSpr').value=$('bSprint').value;renderBoard()};
+$('board').onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=db.tasks.find(x=>x.id===b.closest('.card').dataset.id);
+  if(b.dataset.mv){const i=COLS.findIndex(c=>c[0]===t.status);t.status=COLS[i+ +b.dataset.mv][0];save();renderAll()}
+  if('ed' in b.dataset){editId=t.id;$('tName').value=t.name;$('tWho').value=t.who||'';$('tPri').value=t.pri;$('tDue').value=t.due||'';$('tSpr').value=t.spr;
+    $('taskTitle').textContent='Edit task';$('taskSave').textContent='Save changes';$('taskCancel').hidden=false;$('taskForm').scrollIntoView({behavior:'smooth'});$('tName').focus()}
+  if('del' in b.dataset){const i=db.tasks.indexOf(t);db.tasks.splice(i,1);save();renderAll();toast('Task deleted.',()=>db.tasks.splice(i,0,t))}};
+let dragId=null;
+$('board').addEventListener('dragstart',e=>{const c=e.target.closest('.card');if(!c)return;dragId=c.dataset.id;c.classList.add('dragging');e.dataTransfer.setData('text/plain',dragId)});
+$('board').addEventListener('dragend',()=>{dragId=null;document.querySelectorAll('.dragging,.over').forEach(x=>x.classList.remove('dragging','over'))});
+$('board').addEventListener('dragover',e=>{const c=e.target.closest('.col');if(!c||!dragId)return;e.preventDefault();document.querySelectorAll('.col.over').forEach(x=>x!==c&&x.classList.remove('over'));c.classList.add('over')});
+$('board').addEventListener('drop',e=>{const c=e.target.closest('.col');if(!c||!dragId)return;e.preventDefault();const t=db.tasks.find(x=>x.id===dragId);
+  if(t&&t.status!==c.dataset.col){t.status=c.dataset.col;save();if(t.status==='done')toast('Nice, task completed.')}renderAll()});
+
+let editId=null;
+function resetTaskForm(){editId=null;$('taskForm').reset();$('tSpr').value=$('bSprint').value;$('taskTitle').textContent='Add new task';$('taskSave').textContent='Add task';$('taskCancel').hidden=true}
+$('taskForm').onsubmit=e=>{e.preventDefault();if(!$('tSpr').value){toast('Add a sprint first.');return}
+  const rec={name:$('tName').value.trim(),who:$('tWho').value,pri:$('tPri').value,due:$('tDue').value,spr:$('tSpr').value};
+  if(editId){Object.assign(db.tasks.find(t=>t.id===editId),rec);toast('Task updated.')}else{db.tasks.push({id:uid(),status:'todo',...rec});toast('Task added to To do.')}
+  $('bSprint').value=rec.spr;save();resetTaskForm();renderAll()};
+$('taskCancel').onclick=resetTaskForm;
+
+function renderSprints(){
+  $('sprBody').innerHTML=db.sprints.map(s=>{const ts=db.tasks.filter(t=>t.spr===s.id),d=ts.filter(t=>t.status==='done').length,p=ts.length?Math.round(d/ts.length*100):0;
+    return `<tr><td><b>${esc(s.name)}</b></td><td>${esc(s.goal)}</td><td style="white-space:nowrap">${fmt(s.start)} – ${fmt(s.end)}</td><td class="num">${d} / ${ts.length}</td>
+    <td><div class="row" style="flex-wrap:nowrap"><div class="bar" style="flex:1;min-width:70px"><i style="width:${p}%"></i></div><span class="num" style="width:3em">${p}%</span></div></td>
+    <td class="num"><button class="lnk" data-open="${esc(s.id)}">Open board</button><button class="lnk" data-del="${esc(s.id)}">Delete</button></td></tr>`}).join('')
+    ||'<tr><td colspan="6" class="note" style="text-align:center;padding:24px">No sprints yet.</td></tr>';
+}
+$('sprBody').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.open){$('bSprint').value=b.dataset.open;location.hash='board'}
+  if(b.dataset.del){const i=db.sprints.findIndex(s=>s.id===b.dataset.del);const sp=db.sprints[i];const removed=db.tasks.filter(t=>t.spr===sp.id);
+    db.sprints.splice(i,1);db.tasks=db.tasks.filter(t=>t.spr!==sp.id);save();renderAll();
+    toast(`${sp.name} and its ${removed.length} task${removed.length===1?'':'s'} deleted.`,()=>{db.sprints.splice(i,0,sp);db.tasks.push(...removed)})}};
+$('sprForm').onsubmit=e=>{e.preventDefault();if($('sEnd').value<$('sStart').value){toast('End date must be after the start date.');return}
+  db.sprints.push({id:uid(),name:$('sName').value.trim(),goal:$('sGoal').value.trim(),start:$('sStart').value,end:$('sEnd').value});save();$('sprForm').reset();renderAll();toast('Sprint added.')};
+
+function renderMembers(){
+  $('memBody').innerHTML=db.members.map(m=>{const c=k=>db.tasks.filter(t=>t.who===m.id&&t.status===k).length;
+    return `<tr><td><span class="av">${esc(m.name[0])}</span><b>${esc(m.name)}</b></td><td>${esc(m.role)}</td><td class="num">${c('todo')}</td><td class="num">${c('doing')}</td><td class="num">${c('done')}</td>
+    <td class="num"><button class="lnk" data-del="${esc(m.id)}">Remove</button></td></tr>`}).join('')||'<tr><td colspan="6" class="note" style="text-align:center;padding:24px">No members yet.</td></tr>';
+}
+$('memBody').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;const i=db.members.findIndex(m=>m.id===b.dataset.del);const m=db.members[i];
+  const owned=db.tasks.filter(t=>t.who===m.id);db.members.splice(i,1);owned.forEach(t=>t.who='');save();renderAll();
+  toast(`${m.name} removed. Their tasks are now unassigned.`,()=>{db.members.splice(i,0,m);owned.forEach(t=>t.who=m.id)})};
+$('memForm').onsubmit=e=>{e.preventDefault();db.members.push({id:uid(),name:$('mName').value.trim(),role:$('mRole').value.trim()});save();$('memForm').reset();renderAll();toast('Member added.')};
+$('resetBtn').onclick=()=>{const old=db;db=seed();save();renderAll();toast('Demo data restored.',()=>{db=old})};
+
+function renderAll(){fillSelects();renderBoard();renderSprints();renderMembers()}
+route();
+}
+</script>
+</body>
+</html>
